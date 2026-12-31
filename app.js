@@ -9,7 +9,63 @@ function render(){const u=selected;const query=encodeURIComponent(u.map);let inn
 $("#detailBody").innerHTML='<div class="detailhero"><span>'+esc(u.short)+' · '+esc(u.city)+'</span><h1>'+esc(u.name)+'</h1><p>Máster universitario habilitante de Ingeniería Aeronáutica</p></div><div class="panel"><h2>Admisión 2027–2028</h2><span class="tag '+(ready(u)?'ready':'')+'">'+esc(u.status)+'</span><p>'+esc(u.dates)+'</p><a class="action" href="'+esc(u.admission)+'" target="_blank" rel="noopener">Consultar convocatoria</a></div><div class="tabs" role="tablist">'+[["summary","Resumen"],["plan","Plan de estudio"],["location","Ubicación"]].map(([s,l])=>'<button role="tab" data-tab="'+s+'" aria-selected="'+(tab===s)+'">'+l+'</button>').join("")+'</div><div class="panel" role="tabpanel">'+inner+'</div>'}
 $("#grid").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.open)show(b.dataset.open);if(b.dataset.fav){const id=b.dataset.fav;favorites=favorites.includes(id)?favorites.filter(x=>x!==id):[...favorites,id];try{localStorage.setItem("aero-favorites",JSON.stringify(favorites))}catch{}cards()}});
 $("#detailBody").addEventListener("click",e=>{if(e.target.dataset.tab){tab=e.target.dataset.tab;render()}});
-$("#back").onclick=()=>{$("#detail").hidden=true;$("#home").hidden=false;scrollTo(0,0)};$("#search").oninput=cards;$("#filter").onchange=cards;cards();
+$("#back").onclick=()=>{$("#detail").hidden=true;$("#home").hidden=false;scrollTo(0,0)};$("#search").oninput=cards;$("#filter").onchange=cards;cards(); 
+// SINCRONIZAR FECHAS APROBADAS DESDE GOOGLE SHEETS
+window.aeroMasterReceiveDates=function(payload){
+
+ if(!payload || !Array.isArray(payload.universities))return;
+
+ const byId=new Map(
+  payload.universities.map(item=>[item.id,item])
+ );
+
+ let changed=false;
+
+ AERO.forEach(u=>{
+  const updated=byId.get(u.id);
+
+  if(updated && typeof updated.dates==="string"){
+   u.dates=updated.dates;
+   u.status="Fechas verificadas";
+   changed=true;
+  }
+ });
+
+ if(changed){
+  cards();
+
+  if(selected){
+   selected=AERO.find(u=>u.id===selected.id);
+   render();
+  }
+ }
+};
+
+function syncVerifiedDates(){
+
+ const endpoint=window.ALERTS_URL;
+
+ const configured=/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(endpoint||"");
+
+ if(!configured)return;
+
+ const script=document.createElement("script");
+
+ script.src=endpoint+
+  "?action=publicData"+
+  "&callback=aeroMasterReceiveDates"+
+  "&v="+Date.now();
+
+ script.async=true;
+
+ script.onerror=()=>console.warn(
+  "No se pudieron sincronizar las fechas de Google Sheets."
+ );
+
+ document.head.appendChild(script);
+}
+
+syncVerifiedDates();
 const endpoint=window.ALERTS_URL;const configured=/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(endpoint||"");if(!configured){$("#alertState").textContent="Alertas todavía no conectadas. No se guardará tu correo hasta que el administrador termine la configuración.";$("#alertForm").querySelector("button").disabled=true}else{$("#alertForm").action=endpoint;$("#alertForm").method="POST";$("#alertForm").target="_blank"}
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e});
 $("#install").onclick=async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null}else $("#installDialog").showModal()};
