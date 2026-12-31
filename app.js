@@ -41,31 +41,46 @@ window.aeroMasterReceiveDates=function(payload){
  }
 };
 
+
 function syncVerifiedDates(){
 
- const endpoint=window.ALERTS_URL;
+  const endpoint = window.ALERTS_URL;
 
- const configured=/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(endpoint||"");
+  const configured = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(endpoint || "");
 
- if(!configured)return;
+  if (!configured) {
+    console.warn("AeroMaster: URL de Apps Script no configurada.");
+    return;
+  }
 
- const script=document.createElement("script");
+  if (window.aeroMasterSyncPending) return;
 
- script.src=endpoint+
-  "?action=publicData"+
-  "&callback=aeroMasterReceiveDates"+
-  "&v="+Date.now();
+  window.aeroMasterSyncPending = true;
 
- script.async=true;
+  const script = document.createElement("script");
 
- script.onerror=()=>console.warn(
-  "No se pudieron sincronizar las fechas de Google Sheets."
- );
+  script.src = endpoint +
+    "?action=publicData" +
+    "&callback=aeroMasterReceiveDates" +
+    "&v=" + Date.now();
 
- document.head.appendChild(script);
+  script.async = true;
+
+  script.onload = () => {
+    window.aeroMasterSyncPending = false;
+    console.log("AeroMaster: respuesta de Google Sheets recibida.");
+  };
+
+  script.onerror = () => {
+    window.aeroMasterSyncPending = false;
+    console.error("AeroMaster: error al cargar los datos de Google Sheets.");
+  };
+
+  document.head.appendChild(script);
 }
 
 syncVerifiedDates();
+
 const endpoint=window.ALERTS_URL;const configured=/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(endpoint||"");if(!configured){$("#alertState").textContent="Alertas todavía no conectadas. No se guardará tu correo hasta que el administrador termine la configuración.";$("#alertForm").querySelector("button").disabled=true}else{$("#alertForm").action=endpoint;$("#alertForm").method="POST";$("#alertForm").target="_blank"}
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e});
 $("#install").onclick=async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null}else $("#installDialog").showModal()};
