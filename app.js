@@ -42,7 +42,8 @@ window.aeroMasterReceiveDates=function(payload){
 };
 
 
-function syncVerifiedDates(){
+
+async function syncVerifiedDates(){
 
   const endpoint = window.ALERTS_URL;
 
@@ -53,33 +54,45 @@ function syncVerifiedDates(){
     return;
   }
 
-  if (window.aeroMasterSyncPending) return;
+  try {
 
-  window.aeroMasterSyncPending = true;
+    const response = await fetch(
+      endpoint + "?action=publicData&callback=aeroMasterReceiveDates&v=" + Date.now(),
+      { cache: "no-store" }
+    );
 
-  const script = document.createElement("script");
+    if (!response.ok) {
+      throw new Error("HTTP " + response.status);
+    }
 
-  script.src = endpoint +
-    "?action=publicData" +
-    "&callback=aeroMasterReceiveDates" +
-    "&v=" + Date.now();
+    const text = await response.text();
 
-  script.async = true;
+    const match = text.match(
+      /^aeroMasterReceiveDates\(([\s\S]*)\);?\s*$/
+    );
 
-  script.onload = () => {
-    window.aeroMasterSyncPending = false;
-    console.log("AeroMaster: respuesta de Google Sheets recibida.");
-  };
+    if (!match) {
+      throw new Error("Respuesta JSONP no válida.");
+    }
 
-  script.onerror = () => {
-    window.aeroMasterSyncPending = false;
-    console.error("AeroMaster: error al cargar los datos de Google Sheets.");
-  };
+    const payload = JSON.parse(match[1]);
 
-  document.head.appendChild(script);
+    window.aeroMasterReceiveDates(payload);
+
+    console.log("AeroMaster: fechas sincronizadas correctamente.");
+
+  } catch (error) {
+
+    console.error(
+      "AeroMaster: error al sincronizar Google Sheets:",
+      error
+    );
+
+  }
 }
 
 syncVerifiedDates();
+
 
 const endpoint=window.ALERTS_URL;const configured=/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(endpoint||"");if(!configured){$("#alertState").textContent="Alertas todavía no conectadas. No se guardará tu correo hasta que el administrador termine la configuración.";$("#alertForm").querySelector("button").disabled=true}else{$("#alertForm").action=endpoint;$("#alertForm").method="POST";$("#alertForm").target="_blank"}
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e});
